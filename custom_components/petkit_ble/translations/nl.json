@@ -19,10 +19,18 @@
       },
       "confirm_repair": {
         "title": "Apparaat al gekoppeld",
-        "description": "**{name}** is al gekoppeld — waarschijnlijk met de PetKit-app, of met een eerdere Home Assistant-installatie waarvan het geheim verloren is gegaan. Om het vanuit Home Assistant te bedienen moet je het opnieuw koppelen met een nieuw geheim. Dit **overschrijft de bestaande koppeling**: de PetKit-app kan niet meer verbinden totdat je het apparaat terugzet naar fabrieksinstellingen, en beide kunnen het niet tegelijk bedienen.",
+        "description": "**{name}** is al gekoppeld. Kies **Bestaande geheime sleutel gebruiken** om de koppeling en toegang via de app te behouden. Opnieuw koppelen registreert een nieuwe geheime sleutel en **vervangt de bestaande koppeling**, waardoor de PetKit-app mogelijk niet meer kan verbinden. Annuleren laat het apparaat ongewijzigd.",
         "menu_options": {
           "repair_confirm": "Nu opnieuw koppelen (vervangt de bestaande koppeling)",
-          "repair_cancel": "Annuleren — apparaat ongemoeid laten"
+          "repair_cancel": "Annuleren — apparaat ongemoeid laten",
+          "enter_secret": "Bestaande geheime sleutel gebruiken (behoudt toegang via de PetKit-app)"
+        }
+      },
+      "enter_secret": {
+        "title": "Bestaande geheime sleutel gebruiken",
+        "description": "Voer de bestaande geheime sleutel van **{name}** in zoals PetKit die opgeeft: 12 hexadecimale tekens (16 worden ook geaccepteerd). Dit is de apparaatspecifieke sleutel uit de cloud-API van PetKit of de regel `secret:` in de app-logboeken. Home Assistant controleert de sleutel zonder de koppeling van het fonteintje te wijzigen. De app kan dezelfde sleutel blijven gebruiken.",
+        "data": {
+          "device_secret": "Geheime sleutel van het apparaat"
         }
       }
     },
@@ -31,7 +39,9 @@
       "cannot_connect": "Kan geen verbinding maken met het apparaat. Zorg dat het aan staat en binnen bereik is.",
       "unknown": "Er is een onverwachte fout opgetreden.",
       "device_already_initialized": "Apparaat is al geïnitialiseerd. Zet het eerst terug naar fabrieksinstellingen (verwijder de besturingsmodule, houd de aan/uit-knop 3 seconden ingedrukt tot de LED's knipperen).",
-      "init_failed": "Initialisatie van het apparaat is mislukt. Probeer het opnieuw."
+      "init_failed": "Initialisatie van het apparaat is mislukt. Probeer het opnieuw.",
+      "invalid_secret": "Het fonteintje heeft deze geheime sleutel geweigerd. Controleer of de sleutel bij dit apparaat hoort en probeer het opnieuw.",
+      "invalid_secret_format": "Voer de geheime sleutel in als 12 (of 16) hexadecimale tekens."
     },
     "abort": {
       "already_configured": "Dit apparaat is al geconfigureerd.",
