@@ -19,10 +19,18 @@
       },
       "confirm_repair": {
         "title": "Appareil déjà appairé",
-        "description": "**{name}** est déjà appairé — probablement avec l'application PetKit, ou avec une précédente configuration Home Assistant dont la clé secrète a été perdue. Pour le contrôler depuis Home Assistant, vous devez le ré-appairer avec une nouvelle clé secrète. Cela **remplace l'appairage existant** : l'application PetKit ne pourra plus se connecter tant que vous n'aurez pas réinitialisé la fontaine aux paramètres d'usine, et les deux ne peuvent pas la contrôler en même temps.",
+        "description": "**{name}** est déjà appairé. Choisissez **Utiliser la clé secrète existante** pour conserver son appairage et l'accès depuis l'application. Le ré-appairage enregistre une nouvelle clé secrète et **remplace l'appairage existant**, ce qui peut empêcher l'application PetKit de se connecter. Annuler laisse l'appareil inchangé.",
         "menu_options": {
           "repair_confirm": "Ré-appairer maintenant (remplace l'appairage existant)",
-          "repair_cancel": "Annuler — laisser l'appareil intact"
+          "repair_cancel": "Annuler — laisser l'appareil intact",
+          "enter_secret": "Utiliser la clé secrète existante (préserve l'accès depuis l'application PetKit)"
+        }
+      },
+      "enter_secret": {
+        "title": "Utiliser la clé secrète existante",
+        "description": "Saisissez la clé secrète existante de **{name}** telle que PetKit l'indique : 12 caractères hexadécimaux (16 sont également acceptés). Il s'agit de la clé propre à l'appareil fournie par l'API cloud de PetKit ou l'entrée `secret:` des journaux de l'application. Home Assistant vérifie la clé sans modifier l'appairage de la fontaine. L'application peut continuer à utiliser la même clé.",
+        "data": {
+          "device_secret": "Clé secrète de l'appareil"
         }
       }
     },
@@ -31,7 +39,9 @@
       "cannot_connect": "Impossible de se connecter à l'appareil. Assurez-vous qu'il est sous tension et à portée.",
       "unknown": "Une erreur inattendue est survenue.",
       "device_already_initialized": "L'appareil est déjà initialisé. Veuillez d'abord le réinitialiser aux paramètres d'usine (retirez le module de commande, maintenez le bouton d'alimentation enfoncé pendant 3 secondes jusqu'à ce que les LEDs clignotent).",
-      "init_failed": "Échec de l'initialisation de l'appareil. Veuillez réessayer."
+      "init_failed": "Échec de l'initialisation de l'appareil. Veuillez réessayer.",
+      "invalid_secret": "La fontaine a refusé cette clé secrète. Vérifiez qu'il s'agit de la clé de cet appareil et réessayez.",
+      "invalid_secret_format": "Saisissez la clé secrète sous forme de 12 (ou 16) caractères hexadécimaux."
     },
     "abort": {
       "already_configured": "Cet appareil est déjà configuré.",
@@ -57,50 +67,122 @@
   },
   "entity": {
     "sensor": {
-      "filter_percent": {"name": "Durée de vie du filtre"},
-      "pump_runtime_today": {"name": "Temps de fonctionnement de la pompe aujourd'hui"},
-      "pump_runtime": {"name": "Temps de fonctionnement total de la pompe"},
-      "battery_percent": {"name": "Batterie"},
-      "battery_voltage_mv": {"name": "Tension de la batterie"},
-      "water_purified_today": {"name": "Eau purifiée aujourd'hui"},
-      "energy_today": {"name": "Énergie aujourd'hui"},
-      "power": {"name": "Puissance"},
-      "energy_today_wh": {"name": "Énergie aujourd'hui (Wh)"},
-      "filter_days_remaining": {"name": "Jours restants avant changement du filtre"},
-      "firmware": {"name": "Firmware"},
-      "hardware_version": {"name": "Version matérielle"},
-      "rssi": {"name": "Force du signal"},
-      "drink_count": {"name": "Nombre de prises de boisson aujourd'hui"},
-      "state_tail_hex": {"name": "État final CTW3 (hex)"}
+      "filter_percent": {
+        "name": "Durée de vie du filtre"
+      },
+      "pump_runtime_today": {
+        "name": "Temps de fonctionnement de la pompe aujourd'hui"
+      },
+      "pump_runtime": {
+        "name": "Temps de fonctionnement total de la pompe"
+      },
+      "battery_percent": {
+        "name": "Batterie"
+      },
+      "battery_voltage_mv": {
+        "name": "Tension de la batterie"
+      },
+      "water_purified_today": {
+        "name": "Eau purifiée aujourd'hui"
+      },
+      "energy_today": {
+        "name": "Énergie aujourd'hui"
+      },
+      "power": {
+        "name": "Puissance"
+      },
+      "energy_today_wh": {
+        "name": "Énergie aujourd'hui (Wh)"
+      },
+      "filter_days_remaining": {
+        "name": "Jours restants avant changement du filtre"
+      },
+      "firmware": {
+        "name": "Firmware"
+      },
+      "hardware_version": {
+        "name": "Version matérielle"
+      },
+      "rssi": {
+        "name": "Force du signal"
+      },
+      "drink_count": {
+        "name": "Nombre de prises de boisson aujourd'hui"
+      },
+      "state_tail_hex": {
+        "name": "État final CTW3 (hex)"
+      }
     },
     "binary_sensor": {
-      "pump_running": {"name": "Pompe en fonctionnement"},
-      "warning_water_missing": {"name": "Manque d'eau"},
-      "warning_filter": {"name": "Alerte filtre"},
-      "warning_breakdown": {"name": "Panne matérielle"},
-      "dnd_active": {"name": "Mode Ne pas déranger actif"},
-      "pet_detected": {"name": "Animal en train de boire"},
-      "on_ac_power": {"name": "Alimentation secteur"},
-      "low_battery": {"name": "Batterie faible"},
-      "suspended": {"name": "Pompe suspendue"},
-      "uvc_active": {"name": "Stérilisation UVC active"}
+      "pump_running": {
+        "name": "Pompe en fonctionnement"
+      },
+      "warning_water_missing": {
+        "name": "Manque d'eau"
+      },
+      "warning_filter": {
+        "name": "Alerte filtre"
+      },
+      "warning_breakdown": {
+        "name": "Panne matérielle"
+      },
+      "dnd_active": {
+        "name": "Mode Ne pas déranger actif"
+      },
+      "pet_detected": {
+        "name": "Animal en train de boire"
+      },
+      "on_ac_power": {
+        "name": "Alimentation secteur"
+      },
+      "low_battery": {
+        "name": "Batterie faible"
+      },
+      "suspended": {
+        "name": "Pompe suspendue"
+      },
+      "uvc_active": {
+        "name": "Stérilisation UVC active"
+      }
     },
     "button": {
-      "reset_filter": {"name": "Réinitialiser le filtre"},
-      "initialize_ctw3_settings": {"name": "Initialiser les paramètres CTW3"}
+      "reset_filter": {
+        "name": "Réinitialiser le filtre"
+      },
+      "initialize_ctw3_settings": {
+        "name": "Initialiser les paramètres CTW3"
+      }
     },
     "number": {
-      "smart_work_minutes": {"name": "Temps de fonctionnement (Mode Intelligent)"},
-      "smart_sleep_minutes": {"name": "Temps de pause (Mode Intelligent)"},
-      "led_brightness": {"name": "Luminosité des LEDs"},
-      "battery_work_seconds": {"name": "Durée de fonctionnement sur batterie"},
-      "battery_sleep_seconds": {"name": "Durée de pause sur batterie"}
+      "smart_work_minutes": {
+        "name": "Temps de fonctionnement (Mode Intelligent)"
+      },
+      "smart_sleep_minutes": {
+        "name": "Temps de pause (Mode Intelligent)"
+      },
+      "led_brightness": {
+        "name": "Luminosité des LEDs"
+      },
+      "battery_work_seconds": {
+        "name": "Durée de fonctionnement sur batterie"
+      },
+      "battery_sleep_seconds": {
+        "name": "Durée de pause sur batterie"
+      }
     },
     "time": {
-      "led_on_time": {"name": "Heure d'allumage des LEDs"},
-      "led_off_time": {"name": "Heure d'extinction des LEDs"},
-      "dnd_start_time": {"name": "Heure de début Ne pas déranger"},
-      "dnd_end_time": {"name": "Heure de fin Ne pas déranger"}
+      "led_on_time": {
+        "name": "Heure d'allumage des LEDs"
+      },
+      "led_off_time": {
+        "name": "Heure d'extinction des LEDs"
+      },
+      "dnd_start_time": {
+        "name": "Heure de début Ne pas déranger"
+      },
+      "dnd_end_time": {
+        "name": "Heure de fin Ne pas déranger"
+      }
     },
     "select": {
       "mode": {
@@ -112,12 +194,24 @@
       }
     },
     "switch": {
-      "power": {"name": "Alimentation"},
-      "led": {"name": "LED"},
-      "do_not_disturb": {"name": "Ne pas déranger"},
-      "child_lock": {"name": "Verrouillage enfant"},
-      "smart_inductive_switch": {"name": "Détection en mode intelligent"},
-      "battery_inductive_switch": {"name": "Détection en mode batterie"}
+      "power": {
+        "name": "Alimentation"
+      },
+      "led": {
+        "name": "LED"
+      },
+      "do_not_disturb": {
+        "name": "Ne pas déranger"
+      },
+      "child_lock": {
+        "name": "Verrouillage enfant"
+      },
+      "smart_inductive_switch": {
+        "name": "Détection en mode intelligent"
+      },
+      "battery_inductive_switch": {
+        "name": "Détection en mode batterie"
+      }
     }
   }
 }
