@@ -67,131 +67,53 @@
   },
   "entity": {
     "sensor": {
-      "filter_percent": {
-        "name": "Ресурс фільтра"
-      },
-      "pump_runtime_today": {
-        "name": "Час роботи насоса сьогодні"
-      },
-      "pump_runtime": {
-        "name": "Загальний час роботи насоса"
-      },
-      "battery_percent": {
-        "name": "Батарея"
-      },
-      "battery_voltage_mv": {
-        "name": "Напруга батареї"
-      },
-      "water_purified_today": {
-        "name": "Очищена вода сьогодні"
-      },
-      "energy_today": {
-        "name": "Споживання енергії сьогодні"
-      },
-      "power": {
-        "name": "Потужність"
-      },
-      "energy_today_wh": {
-        "name": "Споживання енергії сьогодні (Вт·год)"
-      },
-      "filter_days_remaining": {
-        "name": "Залишилось днів фільтра"
-      },
-      "days_since_clean": {
-        "name": "Днів з моменту очищення"
-      },
-      "last_cleaned": {
-        "name": "Останнє очищення"
-      },
-      "firmware": {
-        "name": "Прошивка"
-      },
-      "hardware_version": {
-        "name": "Версія апаратного забезпечення"
-      },
-      "rssi": {
-        "name": "Рівень сигналу"
-      },
-      "drink_count": {
-        "name": "Випадки пиття сьогодні"
-      },
-      "state_tail_hex": {
-        "name": "Хвіст стану CTW3 (hex)"
-      }
+      "filter_percent": {"name": "Ресурс фільтра"},
+      "pump_runtime_today": {"name": "Час роботи насоса сьогодні"},
+      "pump_runtime": {"name": "Загальний час роботи насоса"},
+      "battery_percent": {"name": "Батарея"},
+      "battery_voltage_mv": {"name": "Напруга батареї"},
+      "water_purified_today": {"name": "Очищена вода сьогодні"},
+      "energy_today": {"name": "Споживання енергії сьогодні"},
+      "power": {"name": "Потужність"},
+      "energy_today_wh": {"name": "Споживання енергії сьогодні (Вт·год)"},
+      "filter_days_remaining": {"name": "Залишилось днів фільтра"},
+      "days_since_clean": {"name": "Днів з моменту очищення"},
+      "last_cleaned": {"name": "Останнє очищення"},
+      "firmware": {"name": "Прошивка"},
+      "hardware_version": {"name": "Версія апаратного забезпечення"},
+      "rssi": {"name": "Рівень сигналу"},
+      "drink_count": {"name": "Випадки пиття сьогодні"},
+      "state_tail_hex": {"name": "Хвіст стану CTW3 (hex)"}
     },
     "binary_sensor": {
-      "pump_running": {
-        "name": "Насос працює"
-      },
-      "warning_water_missing": {
-        "name": "Відсутня вода"
-      },
-      "warning_filter": {
-        "name": "Попередження фільтра"
-      },
-      "warning_breakdown": {
-        "name": "Апаратна несправність"
-      },
-      "dnd_active": {
-        "name": "Не турбувати"
-      },
-      "pet_detected": {
-        "name": "Тварина п'є"
-      },
-      "on_ac_power": {
-        "name": "Мережеве живлення"
-      },
-      "low_battery": {
-        "name": "Низький заряд батареї"
-      },
-      "suspended": {
-        "name": "Насос призупинено"
-      },
-      "uvc_active": {
-        "name": "УФ-стерилізація"
-      }
+      "pump_running": {"name": "Насос працює"},
+      "warning_water_missing": {"name": "Відсутня вода"},
+      "warning_filter": {"name": "Попередження фільтра"},
+      "warning_breakdown": {"name": "Апаратна несправність"},
+      "dnd_active": {"name": "Не турбувати"},
+      "pet_detected": {"name": "Тварина п'є"},
+      "on_ac_power": {"name": "Мережеве живлення"},
+      "low_battery": {"name": "Низький заряд батареї"},
+      "suspended": {"name": "Насос призупинено"},
+      "uvc_active": {"name": "УФ-стерилізація"}
     },
     "button": {
-      "reset_filter": {
-        "name": "Скинути фільтр"
-      },
-      "reset_clean": {
-        "name": "Скинути лічильник очищення"
-      },
-      "initialize_ctw3_settings": {
-        "name": "Ініціалізувати налаштування CTW3"
-      }
+      "reset_filter": {"name": "Скинути фільтр"},
+      "reset_clean": {"name": "Скинути лічильник очищення"},
+      "initialize_ctw3_settings": {"name": "Ініціалізувати налаштування CTW3"}
     },
     "number": {
-      "smart_work_minutes": {
-        "name": "Час роботи смарт-режиму"
-      },
-      "smart_sleep_minutes": {
-        "name": "Час сну смарт-режиму"
-      },
-      "led_brightness": {
-        "name": "Яскравість LED"
-      },
-      "battery_work_seconds": {
-        "name": "Тривалість роботи від батареї"
-      },
-      "battery_sleep_seconds": {
-        "name": "Тривалість сну від батареї"
-      }
+      "smart_work_minutes": {"name": "Час роботи смарт-режиму"},
+      "smart_sleep_minutes": {"name": "Час сну смарт-режиму"},
+      "led_brightness": {"name": "Яскравість LED"},
+      "battery_work_seconds": {"name": "Тривалість роботи від батареї"},
+      "battery_sleep_seconds": {"name": "Тривалість сну від батареї"}
     },
     "time": {
-      "led_on_time": {
-        "name": "Час увімкнення LED"
-      },
-      "led_off_time": {
-        "name": "Час вимкнення LED"
-      },
-      "dnd_start_time": {
-        "name": "Початок режиму \"Не турбувати\""
-      },
-      "dnd_end_time": {
-        "name": "Кінець режиму \"Не турбувати\""
-      }
+      "led_on_time": {"name": "Час увімкнення LED"},
+      "led_off_time": {"name": "Час вимкнення LED"},
+      "dnd_start_time": {"name": "Початок режиму \"Не турбувати\""},
+      "dnd_end_time": {"name": "Кінець режиму \"Не турбувати\""}
     },
     "select": {
       "mode": {
@@ -203,24 +125,12 @@
       }
     },
     "switch": {
-      "power": {
-        "name": "Живлення"
-      },
-      "led": {
-        "name": "LED"
-      },
-      "do_not_disturb": {
-        "name": "Не турбувати"
-      },
-      "child_lock": {
-        "name": "Дитячий замок"
-      },
-      "smart_inductive_switch": {
-        "name": "Виявлення у смарт-режимі"
-      },
-      "battery_inductive_switch": {
-        "name": "Виявлення в режимі роботи від батареї"
-      }
+      "power": {"name": "Живлення"},
+      "led": {"name": "LED"},
+      "do_not_disturb": {"name": "Не турбувати"},
+      "child_lock": {"name": "Дитячий замок"},
+      "smart_inductive_switch": {"name": "Виявлення у смарт-режимі"},
+      "battery_inductive_switch": {"name": "Виявлення в режимі роботи від батареї"}
     }
   }
 }

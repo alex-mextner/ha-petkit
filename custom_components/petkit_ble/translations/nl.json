@@ -67,131 +67,53 @@
   },
   "entity": {
     "sensor": {
-      "filter_percent": {
-        "name": "Filterlevensduur"
-      },
-      "pump_runtime_today": {
-        "name": "Pomplooptijd vandaag"
-      },
-      "pump_runtime": {
-        "name": "Totale pomplooptijd"
-      },
-      "battery_percent": {
-        "name": "Batterij"
-      },
-      "battery_voltage_mv": {
-        "name": "Batterijspanning"
-      },
-      "water_purified_today": {
-        "name": "Gezuiverd water vandaag"
-      },
-      "energy_today": {
-        "name": "Energieverbruik vandaag"
-      },
-      "power": {
-        "name": "Vermogen"
-      },
-      "energy_today_wh": {
-        "name": "Energieverbruik vandaag (Wh)"
-      },
-      "filter_days_remaining": {
-        "name": "Resterende filterdagen"
-      },
-      "days_since_clean": {
-        "name": "Dagen sinds schoonmaak"
-      },
-      "last_cleaned": {
-        "name": "Laatst schoongemaakt"
-      },
-      "firmware": {
-        "name": "Firmware"
-      },
-      "hardware_version": {
-        "name": "Hardwareversie"
-      },
-      "rssi": {
-        "name": "Signaalsterkte"
-      },
-      "drink_count": {
-        "name": "Drinkgebeurtenissen vandaag"
-      },
-      "state_tail_hex": {
-        "name": "CTW3 statestaart (hex)"
-      }
+      "filter_percent": {"name": "Filterlevensduur"},
+      "pump_runtime_today": {"name": "Pomplooptijd vandaag"},
+      "pump_runtime": {"name": "Totale pomplooptijd"},
+      "battery_percent": {"name": "Batterij"},
+      "battery_voltage_mv": {"name": "Batterijspanning"},
+      "water_purified_today": {"name": "Gezuiverd water vandaag"},
+      "energy_today": {"name": "Energieverbruik vandaag"},
+      "power": {"name": "Vermogen"},
+      "energy_today_wh": {"name": "Energieverbruik vandaag (Wh)"},
+      "filter_days_remaining": {"name": "Resterende filterdagen"},
+      "days_since_clean": {"name": "Dagen sinds schoonmaak"},
+      "last_cleaned": {"name": "Laatst schoongemaakt"},
+      "firmware": {"name": "Firmware"},
+      "hardware_version": {"name": "Hardwareversie"},
+      "rssi": {"name": "Signaalsterkte"},
+      "drink_count": {"name": "Drinkgebeurtenissen vandaag"},
+      "state_tail_hex": {"name": "CTW3 statestaart (hex)"}
     },
     "binary_sensor": {
-      "pump_running": {
-        "name": "Pomp actief"
-      },
-      "warning_water_missing": {
-        "name": "Water ontbreekt"
-      },
-      "warning_filter": {
-        "name": "Filterwaarschuwing"
-      },
-      "warning_breakdown": {
-        "name": "Hardwarestoring"
-      },
-      "dnd_active": {
-        "name": "Niet storen"
-      },
-      "pet_detected": {
-        "name": "Huisdier drinkt"
-      },
-      "on_ac_power": {
-        "name": "Netstroom"
-      },
-      "low_battery": {
-        "name": "Batterij bijna leeg"
-      },
-      "suspended": {
-        "name": "Pomp gepauzeerd"
-      },
-      "uvc_active": {
-        "name": "UVC-sterilisatie"
-      }
+      "pump_running": {"name": "Pomp actief"},
+      "warning_water_missing": {"name": "Water ontbreekt"},
+      "warning_filter": {"name": "Filterwaarschuwing"},
+      "warning_breakdown": {"name": "Hardwarestoring"},
+      "dnd_active": {"name": "Niet storen"},
+      "pet_detected": {"name": "Huisdier drinkt"},
+      "on_ac_power": {"name": "Netstroom"},
+      "low_battery": {"name": "Batterij bijna leeg"},
+      "suspended": {"name": "Pomp gepauzeerd"},
+      "uvc_active": {"name": "UVC-sterilisatie"}
     },
     "button": {
-      "reset_filter": {
-        "name": "Filter resetten"
-      },
-      "reset_clean": {
-        "name": "Schoonmaakteller resetten"
-      },
-      "initialize_ctw3_settings": {
-        "name": "CTW3-instellingen initialiseren"
-      }
+      "reset_filter": {"name": "Filter resetten"},
+      "reset_clean": {"name": "Schoonmaakteller resetten"},
+      "initialize_ctw3_settings": {"name": "CTW3-instellingen initialiseren"}
     },
     "number": {
-      "smart_work_minutes": {
-        "name": "Smart-modus werktijd"
-      },
-      "smart_sleep_minutes": {
-        "name": "Smart-modus slaaptijd"
-      },
-      "led_brightness": {
-        "name": "LED-helderheid"
-      },
-      "battery_work_seconds": {
-        "name": "Batterij werkduur"
-      },
-      "battery_sleep_seconds": {
-        "name": "Batterij slaaptijd"
-      }
+      "smart_work_minutes": {"name": "Smart-modus werktijd"},
+      "smart_sleep_minutes": {"name": "Smart-modus slaaptijd"},
+      "led_brightness": {"name": "LED-helderheid"},
+      "battery_work_seconds": {"name": "Batterij werkduur"},
+      "battery_sleep_seconds": {"name": "Batterij slaaptijd"}
     },
     "time": {
-      "led_on_time": {
-        "name": "LED aan-tijd"
-      },
-      "led_off_time": {
-        "name": "LED uit-tijd"
-      },
-      "dnd_start_time": {
-        "name": "Niet storen starttijd"
-      },
-      "dnd_end_time": {
-        "name": "Niet storen eindtijd"
-      }
+      "led_on_time": {"name": "LED aan-tijd"},
+      "led_off_time": {"name": "LED uit-tijd"},
+      "dnd_start_time": {"name": "Niet storen starttijd"},
+      "dnd_end_time": {"name": "Niet storen eindtijd"}
     },
     "select": {
       "mode": {
@@ -203,24 +125,12 @@
       }
     },
     "switch": {
-      "power": {
-        "name": "Aan/Uit"
-      },
-      "led": {
-        "name": "LED"
-      },
-      "do_not_disturb": {
-        "name": "Niet storen"
-      },
-      "child_lock": {
-        "name": "Kinderslot"
-      },
-      "smart_inductive_switch": {
-        "name": "Detectie in smartmodus"
-      },
-      "battery_inductive_switch": {
-        "name": "Detectie op batterij"
-      }
+      "power": {"name": "Aan/Uit"},
+      "led": {"name": "LED"},
+      "do_not_disturb": {"name": "Niet storen"},
+      "child_lock": {"name": "Kinderslot"},
+      "smart_inductive_switch": {"name": "Detectie in smartmodus"},
+      "battery_inductive_switch": {"name": "Detectie op batterij"}
     }
   }
 }
