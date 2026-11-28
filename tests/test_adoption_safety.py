@@ -122,3 +122,16 @@ async def test_ctw3_adoption_accepts_valid_state(
     assert await adoption_client.async_verify_secret(SECRET, ALIAS_CTW3) is True
     assert [call.args[0] for call in adoption_client._send_and_wait.call_args_list] == [213, 86, 210]
     adoption_client.disconnect.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_failed_auth_exception_redacts_response(adoption_client: PetkitBleClient) -> None:
+    """A malformed auth response must not leak a credential via polling errors."""
+    replies = {
+        CMD_GET_DEVICE_INFO: bytes.fromhex("0100000000000000"),
+        CMD_AUTH_VERIFY: b"\x00" + SECRET,
+    }
+    adoption_client._send_and_wait = AsyncMock(side_effect=lambda cmd, *args: replies[cmd])
+    with pytest.raises(RuntimeError, match="Authentication failed") as error:
+        await adoption_client._authenticate("CTW3", SECRET)
+    assert SECRET.hex() not in str(error.value)

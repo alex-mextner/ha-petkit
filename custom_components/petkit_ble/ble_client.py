@@ -456,8 +456,8 @@ class PetkitBleClient:
         payload_86 = await self._send_and_wait(CMD_AUTH_VERIFY, FRAME_TYPE_SEND, list(secret[:8]))
         await asyncio.sleep(AUTH_STEP_DELAY)
         if payload_86 is None or len(payload_86) == 0 or payload_86[0] != 1:
-            resp_hex = payload_86.hex() if payload_86 else "None"
-            raise RuntimeError(f"Authentication failed (CMD 86 response: {resp_hex})")
+            byte_count = len(payload_86) if payload_86 is not None else 0
+            raise RuntimeError(f"Authentication failed (CMD 86 response: {byte_count} bytes)")
 
         _LOGGER.debug("Authentication complete for %s", alias)
 
