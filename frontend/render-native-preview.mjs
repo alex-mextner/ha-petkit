@@ -96,6 +96,17 @@ function baselineTemplate(sourceCommit, fixture, output) {
     modified_yaml: false, fabricated_history_records: 0 } };
 }
 
+function observeUnhandledRejections() {
+  window.previewUnhandledRejections = [];
+  window.addEventListener("unhandledrejection", (event) => {
+    const reason = event.reason;
+    const record = { code: reason?.code ?? null, message: reason?.message ?? String(reason), stack: reason?.stack ?? null };
+    try { record.reason = JSON.parse(JSON.stringify(reason)); }
+    catch { record.reason = String(reason); }
+    window.previewUnhandledRejections.push(record);
+  });
+}
+
 function emptyHistory(hass) {
   window.previewHistoryRequests = [];
   const record = (type, ids = []) => window.previewHistoryRequests.push({ type, entity_ids: ids, records_returned: 0 });
@@ -181,6 +192,8 @@ async function bootstrap() {
     },
   });
   provider.hass.updateStates(data.states);
+  // The synthetic registry has no config entries; entity.platform supplies the integration filter.
+  provider.hass.mockWS("config_entries/get", () => []);
   emptyHistory(provider.hass);
   await mountDashboard(provider, baseline);
 }
@@ -289,24 +302,46 @@ async function capture(page, output, descriptor, errors, blocked) {
   const unexpected = baseline ? errors.filter((error) => !baselineConsoleMatch(error, messages)) : errors;
   assert.deepEqual(unexpected, [], "Unexpected native component/browser errors");
   assert.deepEqual(blocked, [], "External network attempted");
+  let rejections = await page.evaluate(() => window.previewUnhandledRejections);
+  assert.deepEqual(rejections, [], "Unhandled browser promise rejection");
   const history = await page.evaluate(() => window.previewHistoryRequests);
   assert.ok(history.every((request) => request.records_returned === 0));
   const file = `${descriptor.width}-${descriptor.theme}-${descriptor.phase}.png`;
   await page.screenshot({ path: path.join(output, file), fullPage: true, animations: "disabled" });
+  rejections = await page.evaluate(() => window.previewUnhandledRejections);
+  assert.deepEqual(rejections, [], "Unhandled browser promise rejection after screenshot");
+  assert.deepEqual(await page.evaluate(() => window.previewServiceCalls), []);
+  const lateUnexpected = baseline ? errors.filter((error) => !baselineConsoleMatch(error, messages)) : errors;
+  assert.deepEqual(lateUnexpected, [], "Unexpected native component/browser errors after screenshot");
+  assert.deepEqual(blocked, [], "External network attempted after screenshot");
   log("Captured " + file);
   return { ...descriptor, file, layout, native_messages: messages,
-    matched_baseline_console_errors: baseline ? structuredClone(errors) : [], history_requests: history,
+    matched_baseline_console_errors: baseline ? structuredClone(errors) : [], history_requests: history, unhandled_rejections: rejections,
     sha256: sha256(fs.readFileSync(path.join(output, file))) };
 }
 
-async function saveFailureDebug(page, output, descriptor, error, errors, blocked) {
+async function saveFailureDebug(page, output, descriptor, error, errors, blocked, captures) {
   const debug = {
     kind: "failed-native-preview-debug", acceptance_eligible: false,
     production_eligible: false, descriptor, page_url: page.url(),
     original_error: String(error.stack || error),
     browser_errors: structuredClone(errors), blocked_requests: [...blocked],
-    screenshot: null,
+    screenshot: null, captures: structuredClone(captures),
   };
+  let observationsTimeout;
+  try {
+    debug.page_observations = await Promise.race([
+      page.evaluate(() => ({
+        unhandled_rejections: window.previewUnhandledRejections ?? [],
+        history_requests: window.previewHistoryRequests ?? [],
+        editor_events: window.previewEditorEvents ?? [],
+      })),
+      new Promise((_, reject) => {
+        observationsTimeout = setTimeout(() => reject(new Error("Failure-only page observations timed out after 10000 ms")), 10000);
+      }),
+    ]);
+  } catch (diagnosticError) { debug.page_observations_error = String(diagnosticError); }
+  finally { clearTimeout(observationsTimeout); }
   try {
     const file = "failure-debug.png";
     const target = path.join(output, file);
@@ -329,9 +364,18 @@ async function captureBaseline(page, origin, output, width, theme, errors, block
   await page.locator("hui-gauge-card").first().waitFor({ state: "visible" });
   await page.locator("hui-entities-card").last().waitFor({ state: "visible" });
   await page.waitForFunction(() => customElements.get("hui-statistic-card"));
-  await page.waitForTimeout(500);
+  const statistics = page.locator("hui-statistic-card ha-card");
+  await statistics.nth(0).waitFor({ state: "visible" });
+  await statistics.nth(1).waitFor({ state: "visible" });
+  await page.waitForFunction(() => ["sensor.petkit_ctw3_100_energy_today", "sensor.petkit_ctw3_100_water_purified_today"].every((id) =>
+    window.previewHistoryRequests.some((request) => request.type === "recorder/statistic_during_period" && request.entity_ids.includes(id))));
   assert.equal(await page.locator("petkit-ble-card").count(), 0);
-  assert.equal(await page.locator('hui-statistic-card ha-alert[alert-type="error"]').count(), 0, "Empty history must not create statistic-card errors");
+  assert.equal(await statistics.count(), 2, "Both original statistic cards must render");
+  assert.ok(await statistics.evaluateAll((cards) => cards.every((card) => card.getBoundingClientRect().width > 0 && card.getBoundingClientRect().height > 0)), "Both statistic cards must be visible");
+  const requests = await page.evaluate(() => window.previewHistoryRequests.filter((request) => request.type === "recorder/statistic_during_period"));
+  assert.deepEqual([...new Set(requests.flatMap((request) => request.entity_ids))].sort(), ["sensor.petkit_ctw3_100_energy_today", "sensor.petkit_ctw3_100_water_purified_today"], "Both original statistic entities must request history");
+  assert.ok(requests.every((request) => request.records_returned === 0), "Synthetic history must remain empty");
+  assert.equal(await page.locator("hui-statistic-card ha-alert").count(), 0, "Empty history must not create statistic-card alerts");
   const screenshot = await capture(page, output, { width, theme, phase: "before" }, errors, blocked);
   errors.length = 0;
   return screenshot;
@@ -375,6 +419,7 @@ async function main() {
     browser = await chromium.launch({ headless: true });
     for (const width of [390, 1440]) for (const theme of ["light", "dark"]) {
       const context = await browser.newContext({ viewport: { width, height: 1000 }, colorScheme: theme, locale: "en-US", timezoneId: "UTC" });
+      await context.addInitScript(observeUnhandledRejections);
       const errors = []; const blocked = [];
       await context.route("**/*", (route) => {
         if (new URL(route.request().url()).origin !== origin) { blocked.push(route.request().url()); return route.abort(); }
@@ -382,7 +427,7 @@ async function main() {
       });
       await context.routeWebSocket("**", (socket) => { blocked.push("Unexpected WebSocket"); socket.close(); });
       const page = await context.newPage(); page.setDefaultTimeout(45000);
-      page.on("pageerror", (error) => errors.push({ kind: "exception", message: String(error) }));
+      page.on("pageerror", (error) => errors.push({ kind: "exception", message: String(error), name: error.name, stack: error.stack }));
       page.on("console", (message) => { if (message.type() === "error") errors.push({ kind: "console", message: message.text() }); });
       page.on("response", (response) => { if (response.status() >= 400) errors.push({ kind: "http", message: `HTTP ${response.status()} ${response.url()}` }); });
       try {
@@ -431,7 +476,7 @@ async function main() {
         assert.equal(events.at(-1).type, "custom:petkit-ble-card");
         screenshots.push(await capture(page, output, { width, theme, phase: "editor", editor_config_change: { event_count: events.length, config: events.at(-1) } }, errors, blocked));
       } catch (error) {
-        await saveFailureDebug(page, output, { width, theme }, error, errors, blocked);
+        await saveFailureDebug(page, output, { width, theme }, error, errors, blocked, screenshots);
         throw error;
       } finally { await context.close(); }
     }
