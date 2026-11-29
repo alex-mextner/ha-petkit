@@ -85,6 +85,20 @@ test("invalid number blur keeps the next control focused and sends no command", 
   await expect(card(page).getByRole("alert")).toContainText("The edited value was not sent.");
   expect(await page.evaluate(() => window.calls)).toEqual([]);
 });
+test("unparsable number blur reports the rejected edit without stealing focus", async ({ page }) => {
+  await card(page).getByText("Smart mode", { exact: true }).click();
+  const input = card(page).locator('[data-entity="number.renamed_smart_work_minutes"] input');
+  const next = card(page).locator('[data-entity="number.renamed_smart_sleep_minutes"] input');
+  await input.fill("");
+  await input.pressSequentially("9e");
+  await expect(input).toHaveValue("");
+  expect(await input.evaluate((element) => element.validity.badInput)).toBe(true);
+  await input.press("Tab");
+  await expect(next).toBeFocused();
+  await expect(input).toHaveValue("3");
+  await expect(card(page).getByRole("alert")).toContainText("The edited value was not sent.");
+  expect(await page.evaluate(() => window.calls)).toEqual([]);
+});
 test("unknown water is explicit and disconnected retained data is marked last known", async ({ page }) => {
   await page.evaluate(async () => {
     window.hass.states["binary_sensor.renamed_warning_water_missing"].state = "unknown";

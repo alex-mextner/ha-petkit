@@ -35,9 +35,11 @@ function rendererMetadata(frontendRoot, output) {
   assert.equal(commit, FRONTEND_COMMIT, "Unexpected official frontend source");
   const wrapper = fs.readFileSync(path.join(frontendRoot, "embed.js"));
   const manifestBytes = fs.readFileSync(path.join(frontendRoot, "frontend_latest", "manifest.json"));
+  fs.writeFileSync(path.join(output, "renderer-embed.js"), wrapper);
+  fs.writeFileSync(path.join(output, "renderer-manifest.json"), manifestBytes);
   const manifest = JSON.parse(manifestBytes);
   assert.equal(typeof manifest["embed.js"], "string");
-  const imported = wrapper.toString().match(/\bimport\s+["']([^"']+)["']/)?.[1];
+  const imported = wrapper.toString().match(/^\s*import\s*(["'])([^"'\r\n]+)\1\s*;?\s*$/)?.[2];
   assert.ok(imported, "Official embed wrapper must import a compiled entry");
   const entryUrl = new URL(imported, "http://127.0.0.1/embed.js");
   assert.equal(entryUrl.origin, "http://127.0.0.1", "The renderer must use local built assets");
@@ -53,8 +55,6 @@ function rendererMetadata(frontendRoot, output) {
   const englishTranslationPath = path.join("static/translations", `en-${translationMetadata.translations.en.hash}.json`);
   const englishTranslation = fs.readFileSync(path.join(frontendRoot, englishTranslationPath));
   assert.ok(Object.keys(JSON.parse(englishTranslation)).length > 0, "Missing generated English translations");
-  fs.writeFileSync(path.join(output, "renderer-embed.js"), wrapper);
-  fs.writeFileSync(path.join(output, "renderer-manifest.json"), manifestBytes);
   fs.writeFileSync(path.join(output, "renderer-translation-metadata.json"), translationMetadataBytes);
   fs.writeFileSync(path.join(output, "renderer-english-translations.json"), englishTranslation);
   return {
