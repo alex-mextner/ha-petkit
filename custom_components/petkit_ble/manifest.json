@@ -1,7 +1,11 @@
 {
   "domain": "petkit_ble",
   "name": "Petkit BLE",
-  "after_dependencies": [],
+  "after_dependencies": [
+    "frontend",
+    "http",
+    "lovelace"
+  ],
   "bluetooth": [
     {
       "connectable": true,
@@ -32,5 +36,5 @@
     "bleak>=0.22.0",
     "bleak-retry-connector>=3.0.0"
   ],
-  "version": "1.11.0.post1"
+  "version": "1.12.0"
 }

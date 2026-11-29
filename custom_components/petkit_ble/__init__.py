@@ -10,9 +10,12 @@ from logging.handlers import RotatingFileHandler
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
 
 from .const import CONF_DEBUG, DOMAIN
 from .coordinator import PetkitBleCoordinator
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -101,6 +104,23 @@ async def _apply_debug_option(hass: HomeAssistant, entry: ConfigEntry, *, unload
                 _LOGGER.info("Debug log file closed")
 
 
+async def _async_prepare_frontend(hass: HomeAssistant) -> None:
+    """Contain failures at the optional frontend boundary, including API drift."""
+    try:
+        from .frontend import async_setup_frontend
+
+        await async_setup_frontend(hass)
+    except Exception:
+        # Cancellation still propagates: asyncio.CancelledError is a BaseException.
+        _LOGGER.exception("Could not prepare the optional Petkit BLE card")
+
+
+async def async_setup(hass: HomeAssistant, _config: dict) -> bool:
+    """Prepare the optional local dashboard asset without affecting BLE."""
+    await _async_prepare_frontend(hass)
+    return True
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Petkit BLE from a config entry."""
     await _apply_debug_option(hass, entry)
@@ -111,6 +131,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    if f"{DOMAIN}_frontend" in getattr(hass, "data", {}):
+        await _async_prepare_frontend(hass)
     return True
 
 
@@ -127,3 +149,18 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # stored options.
     await _apply_debug_option(hass, entry, unloading=True)
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Remove our owned dashboard resource only when the last device is deleted."""
+    if any(
+        other.entry_id != entry.entry_id
+        for other in hass.config_entries.async_entries(DOMAIN, include_ignore=False, include_disabled=False)
+    ):
+        return
+    try:
+        from .frontend import async_remove_frontend_resource
+
+        await async_remove_frontend_resource(hass)
+    except Exception:
+        _LOGGER.exception("Could not remove the optional Petkit BLE card resource")

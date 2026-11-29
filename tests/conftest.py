@@ -29,6 +29,7 @@ _HA_STUBS = [
     "homeassistant.const",
     "homeassistant.core",
     "homeassistant.helpers",
+    "homeassistant.helpers.config_validation",
     "homeassistant.helpers.device_registry",
     "homeassistant.helpers.entity",
     "homeassistant.helpers.entity_platform",

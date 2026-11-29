@@ -1,0 +1,178 @@
+name: Petkit BLE card
+
+on:
+  pull_request:
+    branches: ["main", "dev"]
+  push:
+    branches: ["main", "dev"]
+
+permissions:
+  contents: read
+
+jobs:
+  integration-checks:
+    uses: ./.github/workflows/lint.yml
+    with:
+      source_sha: ${{ github.event.pull_request.head.sha || github.sha }}
+
+  hassfest:
+    uses: ./.github/workflows/hassfest.yml
+    with:
+      source_sha: ${{ github.event.pull_request.head.sha || github.sha }}
+
+  secret-scan:
+    uses: ./.github/workflows/gitleaks.yml
+    with:
+      source_sha: ${{ github.event.pull_request.head.sha || github.sha }}
+
+  frontend:
+    name: Card build and browser interactions
+    runs-on: ubuntu-latest
+    outputs:
+      source_commit: ${{ steps.source.outputs.commit }}
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Record exact source commit
+        id: source
+        run: echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run check
+      - run: npm run build
+      - run: npm run check:bundle
+      - run: npm run test:unit
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:component
+      - name: Package the tested integration reproducibly
+        working-directory: .
+        env:
+          SOURCE_COMMIT: ${{ steps.source.outputs.commit }}
+        run: |
+          python scripts/package_release.py build --directory "$RUNNER_TEMP/petkit-package" --commit "$SOURCE_COMMIT" --run-id "$GITHUB_RUN_ID"
+          python scripts/package_release.py verify --directory "$RUNNER_TEMP/petkit-package" --commit "$SOURCE_COMMIT" --run-id "$GITHUB_RUN_ID"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: petkit-ble-${{ steps.source.outputs.commit }}
+          path: |
+            ${{ runner.temp }}/petkit-package/petkit_ble.zip
+            ${{ runner.temp }}/petkit-package/petkit-build.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: card-browser-report
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+
+  ha-resource:
+    name: Packaged integration on HA 2026.9.3
+    needs: frontend
+    runs-on: ubuntu-latest
+    env:
+      SOURCE_COMMIT: ${{ needs.frontend.outputs.source_commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.frontend.outputs.source_commit }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: petkit-ble-${{ needs.frontend.outputs.source_commit }}
+          path: ${{ runner.temp }}/petkit-package
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Verify and install exactly the built package
+        run: python scripts/package_release.py install --directory "$RUNNER_TEMP/petkit-package" --commit "$SOURCE_COMMIT" --run-id "$GITHUB_RUN_ID"
+      - name: Install actual Home Assistant test environment
+        run: pip install -r requirements-card-ha.txt
+      - name: Verify packaged HTTP, Lovelace lifecycle and entity contracts
+        run: pytest tests_ha/ -v
+
+  native-preview:
+    name: Card and editor in native Home Assistant frontend
+    needs: frontend
+    runs-on: ubuntu-latest
+    env:
+      SOURCE_COMMIT: ${{ needs.frontend.outputs.source_commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.frontend.outputs.source_commit }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: petkit-ble-${{ needs.frontend.outputs.source_commit }}
+          path: ${{ runner.temp }}/petkit-package
+      - name: Verify and install the same packaged module
+        run: python scripts/package_release.py install --directory "$RUNNER_TEMP/petkit-package" --commit "$SOURCE_COMMIT" --run-id "$GITHUB_RUN_ID"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install locked component browser tooling
+        working-directory: frontend
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Check out the pinned official frontend renderer
+        uses: actions/checkout@v4
+        with:
+          repository: home-assistant/frontend
+          ref: 8f0a6539ac2ad57efd76f8a57e931ee61dc09063
+          path: .cache/petkit-preview-frontend
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .cache/petkit-preview-frontend/.nvmrc
+      - name: Build the official native frontend demo
+        working-directory: .cache/petkit-preview-frontend
+        env:
+          NODE_OPTIONS: --max_old_space_size=6144
+          IS_TEST: "true"
+          SKIP_FETCH_NIGHTLY_TRANSLATIONS: "true"
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          ./node_modules/.bin/gulp build-demo-e2e
+      - name: Capture actual card and editor in desktop/mobile light/dark themes
+        run: |
+          node frontend/render-native-preview.mjs --frontend-root .cache/petkit-preview-frontend/demo/dist --package-dir "$RUNNER_TEMP/petkit-package" --card-asset custom_components/petkit_ble/www/petkit-ble-card.js --output "$RUNNER_TEMP/petkit-source-native-preview"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: petkit-native-preview-${{ needs.frontend.outputs.source_commit }}
+          path: |
+            ${{ runner.temp }}/petkit-source-native-preview/
+            /tmp/petkit-source-native-preview-*/execution.log
+          if-no-files-found: error
+
+  publish:
+    name: Publish tested HACS package
+    if: github.event_name == 'push' && (github.ref_name == 'main' || github.ref_name == 'dev')
+    needs: [frontend, ha-resource, native-preview, integration-checks, hassfest, secret-scan]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      SOURCE_COMMIT: ${{ needs.frontend.outputs.source_commit }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.frontend.outputs.source_commit }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: petkit-ble-${{ needs.frontend.outputs.source_commit }}
+          path: ${{ runner.temp }}/petkit-package
+      - name: Publish a new immutable version from the verified CI package
+        run: python scripts/package_release.py publish --directory "$RUNNER_TEMP/petkit-package" --commit "$SOURCE_COMMIT" --run-id "$GITHUB_RUN_ID" --channel "$GITHUB_REF_NAME"
