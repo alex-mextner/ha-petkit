@@ -197,7 +197,9 @@ feature/* or fix/*
 
 A successful `main` pipeline publishes the tested integration ZIP after Python, HACS, hassfest, secret scanning, component/browser and native frontend checks pass. Stable tags use the `version` field in `manifest.json`; existing tags are not overwritten.
 
-Bump the integration manifest and frontend package versions together before a new release. The six-field build companion binds the release to its exact source commit, bundle/package SHA256 hashes and real workflow run. See [release package details](docs/card.md#tested-release-packages).
+Before a new release, update `custom_components/petkit_ble/manifest.json`, `CARD_VERSION` in `custom_components/petkit_ble/frontend.py`, and `frontend/package.json`; regenerate `frontend/package-lock.json` with the same package version. CI checks that the bundle and resource cache version match the manifest. A `main` push with an existing stable tag stops publication with an error, including a rerun: the release is immutable and a new source commit needs a new version.
+
+The six-field build companion binds the release to its exact source commit, bundle/package SHA256 hashes and real workflow run. See [release package details](docs/card.md#tested-release-packages).
 
 ### Local Development
 

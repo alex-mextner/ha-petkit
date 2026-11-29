@@ -27,7 +27,7 @@ jobs:
 
   frontend:
     name: Card build and browser interactions
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       source_commit: ${{ steps.source.outputs.commit }}
     defaults:
@@ -101,7 +101,7 @@ jobs:
   native-preview:
     name: Card and editor in native Home Assistant frontend
     needs: frontend
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       SOURCE_COMMIT: ${{ needs.frontend.outputs.source_commit }}
     steps:
@@ -170,6 +170,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.frontend.outputs.source_commit }}
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: petkit-ble-${{ needs.frontend.outputs.source_commit }}

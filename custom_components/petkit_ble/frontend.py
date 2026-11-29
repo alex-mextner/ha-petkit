@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -30,6 +31,7 @@ class FrontendState:
     """One static route and one serialized resource operation per HA instance."""
 
     static_registered: bool = False
+    missing_asset_reported: bool = False
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 
@@ -45,7 +47,15 @@ def _resource_collection(hass: HomeAssistant) -> Any:
     return data.get("resources") if isinstance(data, dict) else getattr(data, "resources", None)
 
 
-async def _async_register_resource(hass: HomeAssistant) -> None:
+def _asset_resource_url() -> str | None:
+    """Fingerprint the installed bytes in the executor, including same-version betas."""
+    if not ASSET_PATH.is_file():
+        return None
+    digest = hashlib.sha256(ASSET_PATH.read_bytes()).hexdigest()
+    return f"{RESOURCE_URL}&h={digest}"
+
+
+async def _async_register_resource(hass: HomeAssistant, resource_url: str) -> None:
     """Register an owned storage resource; never write a YAML collection."""
     from homeassistant.components.lovelace.resources import ResourceStorageCollection
 
@@ -60,8 +70,8 @@ async def _async_register_resource(hass: HomeAssistant) -> None:
     items = resources.async_items()
     owned = next((item for item in items if item["id"] == resource_id), None)
     if owned is not None and _is_card_url(owned.get("url", "")):
-        if owned.get("url") != RESOURCE_URL or owned.get("type") != "module":
-            await resources.async_update_item(resource_id, {"url": RESOURCE_URL, "res_type": "module"})
+        if owned.get("url") != resource_url or owned.get("type") != "module":
+            await resources.async_update_item(resource_id, {"url": resource_url, "res_type": "module"})
         return
 
     # An existing manually configured resource remains under the user's control.
@@ -69,7 +79,7 @@ async def _async_register_resource(hass: HomeAssistant) -> None:
     if any(_is_card_url(item.get("url", "")) for item in items):
         return
 
-    created = await resources.async_create_item({"url": RESOURCE_URL, "res_type": "module"})
+    created = await resources.async_create_item({"url": resource_url, "res_type": "module"})
     await store.async_save({"resource_id": created["id"]})
 
 
@@ -89,6 +99,13 @@ async def async_setup_frontend(hass: HomeAssistant) -> None:
     state: FrontendState = hass.data.setdefault(DATA_FRONTEND, FrontendState())
     async with state.lock:
         try:
+            resource_url = await hass.async_add_executor_job(_asset_resource_url)
+            if resource_url is None:
+                if not state.missing_asset_reported:
+                    _LOGGER.warning("Petkit BLE card bundle is missing; install the release ZIP or build frontend/")
+                    state.missing_asset_reported = True
+                return
+            state.missing_asset_reported = False
             if not state.static_registered:
                 from homeassistant.components.http import StaticPathConfig
 
@@ -96,7 +113,7 @@ async def async_setup_frontend(hass: HomeAssistant) -> None:
                     [StaticPathConfig(CARD_URL, str(ASSET_PATH), cache_headers=False)]
                 )
                 state.static_registered = True
-            await _async_register_resource(hass)
+            await _async_register_resource(hass, resource_url)
         except (HomeAssistantError, OSError, ValueError, RuntimeError, ImportError) as err:
             # The dashboard is optional. A resource/storage failure must not
             # prevent the existing BLE entry from loading or being controlled.

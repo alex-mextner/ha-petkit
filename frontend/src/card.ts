@@ -179,7 +179,11 @@ export class PetkitBleCard extends LitElement {
     const edited = this._drafts.has(entity.id);
     this._drafts.delete(entity.id);
     this.requestUpdate();
-    if (!edited || !input.reportValidity() || input.value.trim() === "") return;
+    if (!edited || input.value.trim() === "") return;
+    if (!input.checkValidity()) {
+      this._error = `${this._name(entity)}: ${this._t("invalidInput")} ${input.validationMessage}`;
+      return;
+    }
     const current = this._currentEntity(entity.id);
     const reported = current?.state?.state;
     const value = entity.domain === "time" ? input.value : input.valueAsNumber;

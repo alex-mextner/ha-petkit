@@ -1,4 +1,5 @@
 export const EN = {
+  invalidInput: "The edited value was not sent.",
   lastKnown: "Last known values; the fountain is currently unavailable.",
   timeout: "Response timed out. The outcome is unknown; check the reported device state before retrying.",
   resetUnavailable: "Reset is unavailable. Check the connection and device state.",
@@ -47,6 +48,7 @@ export const EN = {
 } as const;
 export type Label = keyof typeof EN;
 const RU: Record<Label, string> = {
+  invalidInput: "Новое значение не отправлено.",
   lastKnown: "Последние известные значения; сейчас поилка недоступна.",
   timeout: "Время ожидания истекло. Результат неизвестен; проверьте показания поилки перед повтором.",
   resetUnavailable: "Сброс сейчас недоступен. Проверьте связь и состояние поилки.",

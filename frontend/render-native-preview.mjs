@@ -291,7 +291,7 @@ async function capture(page, output, descriptor, errors, blocked) {
   await page.screenshot({ path: path.join(output, file), fullPage: true, animations: "disabled" });
   log("Captured " + file);
   return { ...descriptor, file, layout, native_messages: messages,
-    matched_baseline_console_errors: baseline ? errors : [], history_requests: history,
+    matched_baseline_console_errors: baseline ? structuredClone(errors) : [], history_requests: history,
     sha256: sha256(fs.readFileSync(path.join(output, file))) };
 }
 
@@ -323,7 +323,8 @@ async function main() {
   const buildBytes = fs.readFileSync(path.join(packageDirectory, "petkit-build.json"));
   const build = JSON.parse(buildBytes);
   assert.deepEqual(Object.keys(build).sort(), ["bundle_sha256", "package_sha256", "run_id", "schema", "source_commit", "version"]);
-  assert.equal(build.schema, "petkit-ble-build/v1"); assert.equal(build.version, "1.12.0");
+  const integrationManifest = JSON.parse(fs.readFileSync("custom_components/petkit_ble/manifest.json", "utf8"));
+  assert.equal(build.schema, "petkit-ble-build/v1"); assert.equal(build.version, integrationManifest.version);
   assert.equal(build.source_commit, sourceCommit); assert.equal(String(build.run_id), process.env.GITHUB_RUN_ID);
   const packageBytes = fs.readFileSync(path.join(packageDirectory, "petkit_ble.zip"));
   const bundle = fs.readFileSync(values["card-asset"]);

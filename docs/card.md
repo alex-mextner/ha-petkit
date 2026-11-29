@@ -6,13 +6,13 @@ The card and automatic resource lifecycle are supported and tested on Home Assis
 
 ## Add the card
 
-For a normal storage resource collection, the integration registers one module automatically:
+For a normal storage resource collection, the integration registers one module automatically. Its URL combines the version with the installed bundle’s SHA256:
 
 ```text
-/petkit_ble/petkit-ble-card.js?v=1.12.0
+/petkit_ble/petkit-ble-card.js?v=1.12.0&h=<bundle-sha256>
 ```
 
-Reload the browser after upgrading. The versioned URL changes on release, and the static route does not send a month-long cache policy. Resource registration does not reload an already open browser tab.
+Reload the browser after upgrading. The automatic URL changes when the module bytes change, including between betas with the same manifest version. The static route does not send a month-long cache policy. Resource registration does not reload an already open browser tab.
 
 For **`lovelace.resource_mode: yaml`**, declare the resource explicitly in `configuration.yaml`:
 
@@ -24,7 +24,7 @@ lovelace:
       type: module
 ```
 
-Merge this entry into your existing Lovelace configuration and update its version when upgrading. A YAML dashboard can use storage resources, and a storage dashboard can use YAML resources: the resource collection determines the behavior.
+Merge this entry into your existing Lovelace configuration and update its version when upgrading. For manual beta updates that share a manifest version, append `&h=` followed by the release companion’s `bundle_sha256` and update that hash with the installed module. Stable version URLs remain supported. A YAML dashboard can use storage resources, and a storage dashboard can use YAML resources: the resource collection determines the behavior.
 
 Add the card in the dashboard editor and choose a **Petkit BLE** device, or use:
 
@@ -80,6 +80,8 @@ All fields are optional. `voice_hours` is explanatory text; your automation enfo
 ## Resource ownership and removal
 
 Entry reloads and temporary unavailability preserve the module. The integration manages its automatic storage resource: deleting that resource manually while a device entry remains causes it to be restored on the next setup. During final-entry cleanup, ignored discoveries and disabled entries do not retain the resource. Re-enabling a configured device restores its resource. Deleting the final Petkit BLE entry removes only a storage resource that this integration created and still owns. Manual resources and YAML resources remain under user control. If a managed resource's URL is changed to an unrelated resource, it is preserved. The running HTTP route remains until HA restarts, because removing routes from the live router is unsupported.
+
+If the module is absent in an unbuilt source checkout, setup logs a warning and skips the optional route and resource. Build the frontend or install the tested release ZIP, then reload the integration.
 
 The release ZIP places the module at `www/petkit-ble-card.js`; installation puts it under `custom_components/petkit_ble/` alongside the static serving code. HACS installs this ZIP using the integration’s standard `zip_release` support. No copy to `www` and no separate frontend repository installation are required.
 
