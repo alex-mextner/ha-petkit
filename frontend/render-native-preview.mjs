@@ -102,6 +102,10 @@ function emptyHistory(hass) {
   for (const type of ["recorder/get_statistics_metadata", "recorder/list_statistic_ids"]) {
     hass.mockWS(type, () => { record(type); return []; });
   }
+  hass.mockWS("recorder/statistic_during_period", ({ statistic_id }) => {
+    record("recorder/statistic_during_period", [statistic_id]);
+    return {}; // The real recorder returns no fields when metadata is absent.
+  });
   hass.mockWS("recorder/statistics_during_period", ({ statistic_ids }) => {
     record("recorder/statistics_during_period", statistic_ids);
     return Object.fromEntries(statistic_ids.map((id) => [id, []]));
@@ -327,6 +331,7 @@ async function captureBaseline(page, origin, output, width, theme, errors, block
   await page.waitForFunction(() => customElements.get("hui-statistic-card"));
   await page.waitForTimeout(500);
   assert.equal(await page.locator("petkit-ble-card").count(), 0);
+  assert.equal(await page.locator('hui-statistic-card ha-alert[alert-type="error"]').count(), 0, "Empty history must not create statistic-card errors");
   const screenshot = await capture(page, output, { width, theme, phase: "before" }, errors, blocked);
   errors.length = 0;
   return screenshot;
@@ -408,10 +413,12 @@ async function main() {
           document.querySelector("#phase").textContent = "PETKIT BLE editor · synthetic source-CI preview";
           await editor.updateComplete;
         });
-        await page.locator("petkit-ble-card-editor ha-form").waitFor({ state: "visible" });
-        assert.equal(await page.locator("petkit-ble-card-editor ha-form").evaluate((el) => !!el.shadowRoot && el.shadowRoot.children.length > 0), true, "Native ha-form must actually render");
         const editor = page.locator("petkit-ble-card-editor");
-        const title = editor.getByRole("textbox", { name: "Title", exact: true });
+        // Only the outer form owns Title; the optional helpers render a nested form.
+        const form = editor.locator("ha-form").filter({ has: page.getByRole("textbox", { name: "Title", exact: true }) });
+        await form.waitFor({ state: "visible" });
+        assert.equal(await form.evaluate((el) => el.getRootNode().host?.localName === "petkit-ble-card-editor" && !!el.shadowRoot && el.shadowRoot.children.length > 0), true, "The outer native ha-form must actually render");
+        const title = form.getByRole("textbox", { name: "Title", exact: true });
         await title.waitFor({ state: "visible" });
         await editor.getByRole("switch", { name: "Read only", exact: true }).waitFor({ state: "visible" });
         await editor.getByText("Test fountain", { exact: true }).first().waitFor({ state: "visible" });
