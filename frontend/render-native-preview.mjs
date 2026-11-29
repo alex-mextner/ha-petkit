@@ -291,6 +291,79 @@ function baselineConsoleMatch(error, messages) {
     message.native_configuration_message === match[1]);
 }
 
+function pngMetadata(output, file) {
+  const bytes = fs.readFileSync(path.join(output, file));
+  assert.ok(bytes.length >= 24 && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])), "Expected a genuine PNG capture");
+  assert.equal(bytes.toString("ascii", 12, 16), "IHDR");
+  return { file, width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20), bytes: bytes.length, sha256: sha256(bytes) };
+}
+
+function detailFramePlan({ width, height }) {
+  assert.ok(Number.isInteger(width) && width >= 100 && width <= 1568, "Unsupported proof width");
+  assert.ok(Number.isInteger(height) && height >= 100 && height < 12000, "Unbounded proof height");
+  const bounds = { x: 0, y: 0, width, height };
+  if (height <= 1568) return { mode: "primary-full-page", bounds, rectangles: [] };
+  const overlap = 64;
+  const count = Math.ceil((height - overlap) / (1344 - overlap));
+  assert.ok(count >= 2 && count <= 10, "Unbounded detail count");
+  const frameHeight = Math.ceil((height + (count - 1) * overlap) / count);
+  assert.ok(frameHeight >= 100 && frameHeight <= 1344);
+  const step = (height - frameHeight) / (count - 1);
+  const rectangles = Array.from({ length: count }, (_, index) => ({
+    x: 0, y: Math.round(index * step), width, height: frameHeight,
+  }));
+  assert.equal(rectangles[0].y, 0);
+  assert.equal(rectangles.at(-1).y + frameHeight, height);
+  for (let index = 1; index < rectangles.length; index += 1) {
+    assert.ok(rectangles[index].y > rectangles[index - 1].y);
+    assert.ok(rectangles[index - 1].y + frameHeight - rectangles[index].y >= overlap, "Detail coverage gap");
+  }
+  return { mode: "complete-page-overlap", bounds, overlap_min_px: overlap, rectangles };
+}
+
+async function captureReadableDetails(page, output, primary, plan, verify) {
+  const captures = [];
+  for (const [index, rectangle] of plan.rectangles.entries()) {
+    const file = primary.file.replace(/\.png$/, `-detail-${String(index + 1).padStart(2, "0")}.png`);
+    await page.screenshot({ path: path.join(output, file), fullPage: true, clip: rectangle, animations: "disabled" });
+    await verify();
+    const image = pngMetadata(output, file);
+    assert.equal(image.width, rectangle.width, "Chromium clipped or scaled the detail width");
+    assert.equal(image.height, rectangle.height, "Chromium clipped or scaled the detail height");
+    assert.ok(image.bytes <= 5 * 1024 * 1024, "Detail exceeds native proof image limit");
+    captures.push({ ...image, part: index + 1, parts: plan.rectangles.length,
+      document_rect: rectangle, capture_method: "direct-chromium-page-clip",
+      primary_file: primary.file, primary_sha256: primary.sha256 });
+    log("Captured readable detail: " + file);
+  }
+  return captures;
+}
+
+
+async function editorDetailPlan(page, primary) {
+  const bounds = await page.locator("petkit-ble-card-editor").evaluate((editor) => {
+    const rectangle = editor.getBoundingClientRect();
+    return { left: rectangle.left + scrollX, top: rectangle.top + scrollY,
+      right: rectangle.right + scrollX, bottom: rectangle.bottom + scrollY,
+      width: rectangle.width, height: rectangle.height };
+  });
+  assert.ok(bounds.width > 0 && bounds.height > 0, "The entire editor must have visible bounds");
+  assert.ok(bounds.left >= 0 && bounds.right <= primary.width && bounds.top >= 0 && bounds.bottom <= primary.height, "Editor falls outside the primary capture");
+  const rectangle = { x: 0, y: 0, width: primary.width, height: Math.min(primary.height, Math.ceil(bounds.bottom + 16)) };
+  assert.ok(rectangle.height >= 100 && rectangle.height <= 1344, "Unexpected editor detail height");
+  return { mode: "page-header-and-entire-editor", bounds, rectangles: [rectangle] };
+}
+
+async function assertCaptureClean(page, errors, blocked, baseline, messages) {
+  const rejections = await page.evaluate(() => window.previewUnhandledRejections);
+  assert.deepEqual(rejections, [], "Unhandled browser promise rejection after screenshot");
+  assert.deepEqual(await page.evaluate(() => window.previewServiceCalls), []);
+  const unexpected = baseline ? errors.filter((error) => !baselineConsoleMatch(error, messages)) : errors;
+  assert.deepEqual(unexpected, [], "Unexpected native component/browser errors after screenshot");
+  assert.deepEqual(blocked, [], "External network attempted after screenshot");
+  return rejections;
+}
+
 async function capture(page, output, descriptor, errors, blocked) {
   await page.evaluate(() => document.fonts.ready);
   const layout = await fitDashboard(page);
@@ -308,16 +381,16 @@ async function capture(page, output, descriptor, errors, blocked) {
   assert.ok(history.every((request) => request.records_returned === 0));
   const file = `${descriptor.width}-${descriptor.theme}-${descriptor.phase}.png`;
   await page.screenshot({ path: path.join(output, file), fullPage: true, animations: "disabled" });
-  rejections = await page.evaluate(() => window.previewUnhandledRejections);
-  assert.deepEqual(rejections, [], "Unhandled browser promise rejection after screenshot");
-  assert.deepEqual(await page.evaluate(() => window.previewServiceCalls), []);
-  const lateUnexpected = baseline ? errors.filter((error) => !baselineConsoleMatch(error, messages)) : errors;
-  assert.deepEqual(lateUnexpected, [], "Unexpected native component/browser errors after screenshot");
-  assert.deepEqual(blocked, [], "External network attempted after screenshot");
+  const verify = async () => { rejections = await assertCaptureClean(page, errors, blocked, baseline, messages); };
+  await verify();
+  const primary = pngMetadata(output, file);
+  assert.equal(primary.width, descriptor.width);
+  const plan = descriptor.phase === "editor" ? await editorDetailPlan(page, primary) : detailFramePlan(primary);
+  const details = await captureReadableDetails(page, output, primary, plan, verify);
   log("Captured " + file);
-  return { ...descriptor, file, layout, native_messages: messages,
+  return { ...descriptor, ...primary, layout, native_messages: messages,
     matched_baseline_console_errors: baseline ? structuredClone(errors) : [], history_requests: history, unhandled_rejections: rejections,
-    sha256: sha256(fs.readFileSync(path.join(output, file))) };
+    detail_coverage: plan, detail_captures: details, proof_files: details.length ? details.map((image) => image.file) : [file] };
 }
 
 async function saveFailureDebug(page, output, descriptor, error, errors, blocked, captures) {
@@ -455,6 +528,7 @@ async function main() {
             editor.setConfig(event.detail.config);
           });
           card.parentNode.append(editor); card.style.display = "none";
+          document.querySelector("#dashboard").style.height = "600px";
           document.querySelector("#phase").textContent = "PETKIT BLE editor · synthetic source-CI preview";
           await editor.updateComplete;
         });
@@ -492,6 +566,11 @@ async function main() {
       native_components: ["ha-card", "ha-icon", "ha-form"],
       live_ha_used: false, device_actions_verified: false, history_verified: false,
       history_mode: "All recorder/history reads return empty data; no historical values are fabricated",
+      proof_selection: {
+        before: screenshots.filter((shot) => shot.phase === "before").flatMap((shot) => shot.proof_files),
+        after: screenshots.filter((shot) => shot.phase !== "before").flatMap((shot) => shot.proof_files),
+        method: "Original primary images retained; long pages use complete overlapping direct Chromium frames, editors use their entire actual bounds with the page header",
+      },
       served_local_assets: [...served.values()], screenshots,
     }, null, 2) + "\n");
     log("DONE 4 original-template and 12 actual component/editor screenshots; no production authorization");

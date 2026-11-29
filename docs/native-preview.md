@@ -81,7 +81,7 @@ error is rethrown, and the workflow remains failed.
 
 ## Scope and provenance
 
-The runner captures 16 images at 390px and 1440px widths in light and dark themes:
+The runner retains 16 primary images at 390px and 1440px widths in light and dark themes:
 four before images, eight collapsed/expanded card images and four actual editor
 images. The before is the previously recommended native integration template
 `docs/dashboard.yaml` at commit `90f1ce520f3e213fc542f0cf6716aa7cc4365d18`,
@@ -92,6 +92,15 @@ copied into the artifact, and never rewritten. Every supported entity used by
 that template is included in the common fixture. Its four unsupported CTW3 time
 entities remain absent. The before label explicitly says this is the previous
 recommended integration dashboard with synthetic data, not production.
+
+For readable proof, pages taller than 1568px also have direct Chromium detail
+captures: balanced full-width rectangles at most 1344px high, overlapping by at
+least 64px and covering the entire page. The editor resets only its preview
+container height and adds a direct frame containing the page header and the whole
+actual editor. No PNG is resized or edited. The receipt retains primary hashes,
+every detail rectangle and hash, and the complete before/after `proof_selection`.
+The same strict browser, network, rejection and service guards run after every
+capture; the original 16 primary images remain in the artifact.
 
 The official mock backend's recorder and history handlers are explicitly
 overridden with empty results. No fabricated historical values are supplied to
