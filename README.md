@@ -1,6 +1,6 @@
 # Petkit BLE — Home Assistant Integration
 
-[![Lint](https://github.com/aavdberg/ha-petkit/actions/workflows/lint.yml/badge.svg?branch=main)](https://github.com/aavdberg/ha-petkit/actions/workflows/lint.yml)
+[![Package checks](https://github.com/alex-mextner/ha-petkit/actions/workflows/card.yml/badge.svg?branch=main)](https://github.com/alex-mextner/ha-petkit/actions/workflows/card.yml)
 [![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz)
 
 Local Bluetooth integration for **Petkit water fountains** (W4, W5, CTW3 series).  
@@ -17,6 +17,10 @@ Communicates directly over BLE — no cloud, no API token, no Petkit account req
 | W5        | Petkit_W5     |                               |
 | W4X UVC   | Petkit_W4XUVC |                               |
 | W4X       | Petkit_W4X    |                               |
+
+## Local fountain card
+
+This integration includes **custom:petkit-ble-card**, a local responsive dashboard card with device selection, actual fountain status, all supported controls and confirmed care actions. It adapts the MIT-licensed Petkit Device Cards for the BLE registry. See [card setup and resource configuration](docs/card.md). The card is supported/tested on Home Assistant 2026.9.3; existing BLE requirements remain unchanged.
 
 ## Features
 
@@ -47,46 +51,35 @@ For full documentation, entity reference, setup guides, and automation examples,
 ## Installation via HACS
 
 1. In HACS → **Integrations** → ⋮ → **Custom repositories**
-2. Add `https://github.com/aavdberg/ha-petkit` with category **Integration**
+2. Add `https://github.com/alex-mextner/ha-petkit` with category **Integration**
 3. Install **Petkit BLE** and restart Home Assistant
+
+HACS installs the tested release ZIP, including the compiled card. The default source branch is not offered as an installable release.
 
 ## Testing the Dev Branch
 
 > **Note:** HACS 2.x no longer supports branch selection in the UI. Use one of the methods below to test the `dev` branch.
 
-### Option A — Manual copy (quickest)
+### Option A — Install a tested release ZIP
 
-1. In Home Assistant, open **File Editor** or connect via **SSH / Samba**
-2. Copy the folder `custom_components/petkit_ble` from the `dev` branch to:
-   ```
-   /config/custom_components/petkit_ble/
-   ```
-3. Restart Home Assistant
+Download **`petkit_ble.zip`** from this repository's [releases](https://github.com/alex-mextner/ha-petkit/releases), then extract its contents directly into `/config/custom_components/petkit_ble/` and restart Home Assistant. The ZIP includes the integration and the compiled local card. GitHub's automatically generated source-code archives contain the source only.
 
-To download the dev branch as a zip:
-```
-https://github.com/aavdberg/ha-petkit/archive/refs/heads/dev.zip
-```
-Extract and copy the `custom_components/petkit_ble` folder.
+### Option B — HACS beta release
 
-### Option B — HACS beta release (recommended for ongoing testing)
+A successful `dev` pipeline publishes a pre-release such as `v1.12.0-beta.42` after all package checks pass. Enable **Show beta releases** in HACS and select that pre-release. Stable versions use `v<manifest version>`; the publisher refuses to overwrite an existing version.
 
-Every push to `dev` automatically creates a **pre-release** tag (e.g. `v1.10.0-beta.1`).
+### Option C — Build a source checkout
 
-1. In HACS, open the **Petkit BLE** repository
-2. Select the **⋮ menu → Show details**
-3. Enable **"Show beta releases"** in your HACS settings (⋮ → Settings → Experimental)
-4. The latest dev pre-release will appear as an available update in HACS
-
-### Option C — Git clone via SSH
+On a development machine with **Node.js 24**, clone the desired source revision, then build the card before copying the integration:
 
 ```bash
-cd /config/custom_components
-git clone -b dev https://github.com/aavdberg/ha-petkit.git petkit_ble_dev
-# Then symlink or copy the inner folder:
-cp -r petkit_ble_dev/custom_components/petkit_ble ./petkit_ble
+git clone -b dev https://github.com/alex-mextner/ha-petkit.git
+cd ha-petkit/frontend
+npm ci --ignore-scripts --no-audit --no-fund
+npm run build
 ```
 
+Copy the resulting `custom_components/petkit_ble/` folder into Home Assistant. No Node.js installation is needed on the HA host when using the release ZIP or HACS.
 
 ## Configuration
 
@@ -202,8 +195,11 @@ feature/* or fix/*
 
 ### Releases
 
-Every merge to `main` automatically creates a GitHub Release based on the `version` field in `manifest.json`.  
-Bump the version in `manifest.json` on `dev` before opening a release PR.
+A successful `main` pipeline publishes the tested integration ZIP after Python, HACS, hassfest, secret scanning, component/browser and native frontend checks pass. Stable tags use the `version` field in `manifest.json`; existing tags are not overwritten.
+
+Before a new release, update `custom_components/petkit_ble/manifest.json`, `CARD_VERSION` in `custom_components/petkit_ble/frontend.py`, and `frontend/package.json`; regenerate `frontend/package-lock.json` with the same package version. CI checks that the bundle and resource cache version match the manifest. A `main` push with an existing stable tag stops publication with an error, including a rerun: the release is immutable and a new source commit needs a new version.
+
+The six-field build companion binds the release to its exact source commit, bundle/package SHA256 hashes and real workflow run. See [release package details](docs/card.md#tested-release-packages).
 
 ### Local Development
 

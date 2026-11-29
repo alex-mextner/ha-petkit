@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Petkit BLE component regression fixture</title>
+<style>body{margin:24px;--primary-color:#147c89;--primary-text-color:#24343a;--secondary-text-color:#607077;--card-background-color:#fff;--divider-color:#d8e2e5;background:#eef3f4;font-family:Arial,sans-serif}petkit-ble-card{max-width:500px;margin:auto}</style>
+<body><div id="mount"></div><script type="module">
+import { makeHass } from "/fixture.mjs";
+import "/petkit-ble-card.js";
+window.calls = [];
+window.hass = makeHass();
+window.hass.callService = async (...args) => { window.calls.push(args); };
+window.card = document.createElement("petkit-ble-card");
+window.card.setConfig({ type: "custom:petkit-ble-card", device_id: "fountain-one" });
+window.card.hass = window.hass;
+document.getElementById("mount").append(window.card);
+await window.card.updateComplete;
+window.ready = true;
+</script></body></html>

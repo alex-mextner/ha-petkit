@@ -1,10 +1,13 @@
 name: Secret scan
 
 on:
-  push:
-    branches: ["main", "dev"]
-  pull_request:
-    branches: ["main", "dev"]
+  workflow_call:
+    inputs:
+      source_sha:
+        description: Exact source commit being packaged
+        required: false
+        type: string
+        default: ""
   schedule:
     - cron: "0 0 * * *"
   workflow_dispatch:
@@ -18,6 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.source_sha || github.sha }}
           fetch-depth: 0
       - name: Scan for secrets
         uses: gitleaks/gitleaks-action@v2

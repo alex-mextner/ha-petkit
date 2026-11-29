@@ -16,10 +16,12 @@ This guide covers installing **ha-petkit** in Home Assistant, configuring Blueto
 ### Installing Stable Releases (Recommended)
 1. Open Home Assistant → **HACS** → **Integrations**.
 2. Click the top-right menu (⋮) → **Custom repositories**.
-3. Add Repository URL: `https://github.com/aavdberg/ha-petkit`
+3. Add Repository URL: `https://github.com/alex-mextner/ha-petkit`
 4. Category: **Integration**
 5. Click **Add**, then search for **Petkit BLE** and click **Download**.
 6. **Restart Home Assistant**.
+
+HACS installs the tested `petkit_ble.zip` release asset, including the compiled local dashboard card. For manual installation, extract that ZIP directly into `/config/custom_components/petkit_ble/`. Source-code archives and Git checkouts require building the card with Node.js 24 first; see the [source build instructions](../README.md#option-c--build-a-source-checkout).
 
 ### Testing Dev Beta Releases
 If you want to test upcoming features before official release:

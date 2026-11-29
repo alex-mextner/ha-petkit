@@ -1,1 +1,7 @@
-{"name": "Petkit BLE", "render_readme": true}
+{
+  "name": "Petkit BLE",
+  "render_readme": true,
+  "zip_release": true,
+  "filename": "petkit_ble.zip",
+  "hide_default_branch": true
+}
