@@ -295,6 +295,29 @@ async function capture(page, output, descriptor, errors, blocked) {
     sha256: sha256(fs.readFileSync(path.join(output, file))) };
 }
 
+async function saveFailureDebug(page, output, descriptor, error, errors, blocked) {
+  const debug = {
+    kind: "failed-native-preview-debug", acceptance_eligible: false,
+    production_eligible: false, descriptor, page_url: page.url(),
+    original_error: String(error.stack || error),
+    browser_errors: structuredClone(errors), blocked_requests: [...blocked],
+    screenshot: null,
+  };
+  try {
+    const file = "failure-debug.png";
+    const target = path.join(output, file);
+    await page.screenshot({ path: target, fullPage: true, animations: "disabled", timeout: 10000 });
+    debug.screenshot = { file, sha256: sha256(fs.readFileSync(target)) };
+  } catch (diagnosticError) {
+    debug.screenshot_error = String(diagnosticError);
+  }
+  try {
+    fs.writeFileSync(path.join(output, "failure-debug.json"), JSON.stringify(debug, null, 2) + "\n");
+  } catch (diagnosticError) {
+    process.stderr.write("Failure-only diagnostic metadata unavailable: " + String(diagnosticError) + "\n");
+  }
+}
+
 async function captureBaseline(page, origin, output, width, theme, errors, blocked) {
   await page.goto(`${origin}/?theme=${theme}&phase=before`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.previewMounted && document.querySelector("#dashboard")?.config?.views?.length === 1);
@@ -400,6 +423,9 @@ async function main() {
         assert.equal(events.at(-1).device_id, "fountain-one");
         assert.equal(events.at(-1).type, "custom:petkit-ble-card");
         screenshots.push(await capture(page, output, { width, theme, phase: "editor", editor_config_change: { event_count: events.length, config: events.at(-1) } }, errors, blocked));
+      } catch (error) {
+        await saveFailureDebug(page, output, { width, theme }, error, errors, blocked);
+        throw error;
       } finally { await context.close(); }
     }
     assert.equal(screenshots.length, 16);

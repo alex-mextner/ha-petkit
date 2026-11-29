@@ -130,12 +130,13 @@ jobs:
         with:
           repository: home-assistant/frontend
           ref: 8f0a6539ac2ad57efd76f8a57e931ee61dc09063
-          path: .cache/petkit-preview-frontend
+          # The pinned font-copy filter rejects dots in absolute parent paths.
+          path: petkit-preview-frontend
       - uses: actions/setup-node@v4
         with:
-          node-version-file: .cache/petkit-preview-frontend/.nvmrc
+          node-version-file: petkit-preview-frontend/.nvmrc
       - name: Build the official native frontend demo
-        working-directory: .cache/petkit-preview-frontend
+        working-directory: petkit-preview-frontend
         env:
           NODE_OPTIONS: --max_old_space_size=6144
           IS_TEST: "true"
@@ -146,7 +147,7 @@ jobs:
           ./node_modules/.bin/gulp build-demo-e2e
       - name: Capture actual card and editor in desktop/mobile light/dark themes
         run: |
-          node frontend/render-native-preview.mjs --frontend-root .cache/petkit-preview-frontend/demo/dist --package-dir "$RUNNER_TEMP/petkit-package" --card-asset custom_components/petkit_ble/www/petkit-ble-card.js --output "$RUNNER_TEMP/petkit-source-native-preview"
+          node frontend/render-native-preview.mjs --frontend-root petkit-preview-frontend/demo/dist --package-dir "$RUNNER_TEMP/petkit-package" --card-asset custom_components/petkit_ble/www/petkit-ble-card.js --output "$RUNNER_TEMP/petkit-source-native-preview"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

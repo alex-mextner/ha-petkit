@@ -61,7 +61,7 @@ source repository root, run:
 
 ```sh
 node frontend/render-native-preview.mjs \
-  --frontend-root .cache/petkit-preview-frontend/demo/dist \
+  --frontend-root petkit-preview-frontend/demo/dist \
   --package-dir "$RUNNER_TEMP/petkit-package" \
   --card-asset "custom_components/petkit_ble/www/petkit-ble-card.js" \
   --output "$RUNNER_TEMP/petkit-source-native-preview"
@@ -73,6 +73,11 @@ extracted bundle hash must match. The workflow artifact should include the
 entire preview output plus `/tmp/petkit-source-native-preview-*/execution.log`
 even on failure. A final successful CI result and visual inspection remain
 required before counting the images as acceptance evidence.
+
+If a browser case fails, `failure-debug.png` and `failure-debug.json` may record
+its current page and original error before the context closes. These files are
+failure-only diagnostics and never count as accepted screenshots. The original
+error is rethrown, and the workflow remains failed.
 
 ## Scope and provenance
 
