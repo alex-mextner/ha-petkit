@@ -10,3 +10,8 @@ Logs/
 uv.lock
 .venv/
 
+
+# Petkit BLE card development artifacts
+frontend/node_modules/
+frontend/playwright-report/
+frontend/test-results/

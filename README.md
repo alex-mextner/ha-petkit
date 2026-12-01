@@ -18,6 +18,10 @@ Communicates directly over BLE — no cloud, no API token, no Petkit account req
 | W4X UVC   | Petkit_W4XUVC |                               |
 | W4X       | Petkit_W4X    |                               |
 
+## Local fountain card
+
+This integration includes **custom:petkit-ble-card**, a local responsive dashboard card with device selection, actual fountain status, all supported controls and confirmed care actions. It adapts the MIT-licensed Petkit Device Cards for the BLE registry. See [card setup and resource configuration](docs/card.md). The card is supported/tested on Home Assistant 2026.9.3; existing BLE requirements remain unchanged.
+
 ## Features
 
 - **Sensors**: filter life %, pump runtime, water purified, energy today, filter days remaining, days since clean, last cleaned, battery (CTW3), RSSI
