@@ -1,0 +1,161 @@
+"""Exercise real HA HTTP, resource collections and native storage in CI."""
+
+import json
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+
+from homeassistant.components.lovelace.dashboard import LovelaceStorage
+from homeassistant.components.lovelace.resources import ResourceStorageCollection, ResourceYAMLCollection
+from homeassistant.helpers.storage import Store
+from homeassistant.setup import async_setup_component
+
+from custom_components.petkit_ble import async_remove_entry, async_setup
+from custom_components.petkit_ble.frontend import (
+    ASSET_PATH,
+    CARD_URL,
+    CARD_VERSION,
+    DATA_FRONTEND,
+    RESOURCE_URL,
+    STORAGE_KEY,
+    STORAGE_VERSION,
+    async_remove_frontend_resource,
+    async_setup_frontend,
+)
+
+
+def storage_resources(hass):
+    """Use the actual HA collection, not a stand-in resource dictionary."""
+    resources = ResourceStorageCollection(hass, LovelaceStorage(hass, None))
+    hass.data["lovelace"] = SimpleNamespace(resources=resources, resource_mode="storage")
+    return resources
+
+
+async def test_headless_and_old_http_do_not_block_ble_setup(hass):
+    """Optional frontend support must preserve setup without a modern HTTP API."""
+    assert await async_setup(hass, {}) is True
+    assert DATA_FRONTEND not in hass.data
+    hass.http = SimpleNamespace()
+    assert await async_setup(hass, {}) is True
+    assert DATA_FRONTEND not in hass.data
+
+
+async def test_native_http_serves_exact_bundle_once(hass, hass_client):
+    """The real HTTP server returns the packaged module without a long cache TTL."""
+    assert await async_setup_component(hass, "http", {})
+    await async_setup_frontend(hass)
+    await async_setup_frontend(hass)
+    client = await hass_client()
+    response = await client.get(RESOURCE_URL)
+    assert response.status == 200
+    assert "javascript" in response.content_type
+    assert await response.text() == await hass.async_add_executor_job(ASSET_PATH.read_text)
+    assert "max-age=2678400" not in response.headers.get("Cache-Control", "")
+
+
+async def test_storage_create_reload_upgrade_and_remove(hass):
+    """Owned resources are idempotent and upgrade in place through native APIs."""
+    assert await async_setup_component(hass, "http", {})
+    resources = storage_resources(hass)
+    await async_setup_frontend(hass)
+    first = resources.async_items()
+    assert len(first) == 1
+    resource_id = first[0]["id"]
+    assert first[0]["url"] == RESOURCE_URL
+    assert first[0]["type"] == "module"
+
+    await async_setup_frontend(hass)
+    assert [item["id"] for item in resources.async_items()] == [resource_id]
+    await resources.async_update_item(resource_id, {"url": CARD_URL + "?v=old"})
+    await async_setup_frontend(hass)
+    assert resources.async_items()[0]["url"] == RESOURCE_URL
+    assert resources.async_items()[0]["id"] == resource_id
+
+    await async_remove_frontend_resource(hass)
+    assert resources.async_items() == []
+    assert hass.data[DATA_FRONTEND].static_registered
+    # Re-adding an entry in the same HA process can restore the resource.
+    await async_setup_frontend(hass)
+    assert len(resources.async_items()) == 1
+
+
+async def test_yaml_resource_mode_is_never_modified(hass):
+    """A storage dashboard can still have resource_mode: yaml."""
+    assert await async_setup_component(hass, "http", {})
+    original = [{"url": "/local/other.js", "type": "module"}]
+    resources = ResourceYAMLCollection(original.copy())
+    hass.data["lovelace"] = SimpleNamespace(resources=resources, resource_mode="yaml", mode="storage")
+    await async_setup_frontend(hass)
+    await async_remove_frontend_resource(hass)
+    assert resources.async_items() == original
+    assert await Store(hass, STORAGE_VERSION, STORAGE_KEY).async_load() is None
+
+
+async def test_manual_resource_and_external_urls_remain_user_owned(hass):
+    """Never take ownership of a resource the user created."""
+    assert await async_setup_component(hass, "http", {})
+    resources = storage_resources(hass)
+    manual = await resources.async_create_item({"url": CARD_URL + "?custom=1", "res_type": "module"})
+    external = await resources.async_create_item({"url": "https://example.com" + CARD_URL, "res_type": "module"})
+    await async_setup_frontend(hass)
+    await async_remove_frontend_resource(hass)
+    assert {item["id"] for item in resources.async_items()} == {manual["id"], external["id"]}
+    assert await Store(hass, STORAGE_VERSION, STORAGE_KEY).async_load() is None
+
+
+async def test_changed_owned_resource_is_preserved(hass):
+    """A user changing a managed resource's URL releases it from our cleanup."""
+    assert await async_setup_component(hass, "http", {})
+    resources = storage_resources(hass)
+    await async_setup_frontend(hass)
+    resource_id = resources.async_items()[0]["id"]
+    await resources.async_update_item(resource_id, {"url": "/local/user-choice.js"})
+    await async_remove_frontend_resource(hass)
+    assert resources.async_items()[0]["url"] == "/local/user-choice.js"
+
+
+async def test_removing_one_device_keeps_shared_resource(hass):
+    """A resource belongs to the integration, not the first loaded device."""
+    assert await async_setup_component(hass, "http", {})
+    resources = storage_resources(hass)
+    await async_setup_frontend(hass)
+    first = SimpleNamespace(entry_id="first")
+    other = SimpleNamespace(entry_id="other")
+    with patch.object(hass.config_entries, "async_entries", return_value=[first, other]):
+        await async_remove_entry(hass, first)
+    assert len(resources.async_items()) == 1
+    with patch.object(hass.config_entries, "async_entries", return_value=[first]):
+        await async_remove_entry(hass, first)
+    assert resources.async_items() == []
+
+
+async def test_resource_failure_does_not_fail_integration_setup(hass, caplog):
+    """An optional dashboard storage failure cannot take the fountain offline."""
+    assert await async_setup_component(hass, "http", {})
+    resources = storage_resources(hass)
+    with patch.object(resources, "async_create_item", AsyncMock(side_effect=OSError("test storage failure"))):
+        assert await async_setup(hass, {}) is True
+    assert "optional Petkit BLE card" in caplog.text
+
+
+async def test_persistent_ownership_survives_lifecycle_state_recreation(hass):
+    """A fresh resource collection still recognizes the stored owned ID."""
+    assert await async_setup_component(hass, "http", {})
+    resources = storage_resources(hass)
+    await async_setup_frontend(hass)
+    resource_id = resources.async_items()[0]["id"]
+    await resources.store.async_save({"items": resources.async_items()})
+    hass.data.pop(DATA_FRONTEND)
+    resources = storage_resources(hass)
+    # The real HTTP route is covered separately; this seam models a new router.
+    with patch.object(hass.http, "async_register_static_paths", AsyncMock()):
+        await async_setup_frontend(hass)
+    assert [item["id"] for item in resources.async_items()] == [resource_id]
+    await async_remove_frontend_resource(hass)
+    assert resources.async_items() == []
+
+
+def test_resource_version_matches_shipped_manifest():
+    """An upgrade must change the same cache version used by the built asset."""
+    manifest = json.loads((ASSET_PATH.parent.parent / "manifest.json").read_text())
+    assert manifest["version"] == CARD_VERSION
+    assert f"Petkit BLE card {CARD_VERSION}" in ASSET_PATH.read_text()

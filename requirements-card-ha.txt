@@ -1,0 +1,5 @@
+homeassistant==2026.9.3
+pytest-homeassistant-custom-component==0.13.366
+home-assistant-frontend==20260826.7
+bleak>=0.22.0
+bleak-retry-connector>=3.0.0

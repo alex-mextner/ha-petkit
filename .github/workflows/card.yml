@@ -1,0 +1,51 @@
+name: Petkit BLE card
+
+on:
+  pull_request:
+    branches: ["main", "dev"]
+  push:
+    branches: ["main", "dev"]
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Card build and browser interactions
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run check
+      - run: npm run check:bundle
+      - run: npm run test:unit
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:component
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: card-browser-report
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+
+  ha-resource:
+    name: Card resources on HA 2026.9.3
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Install actual Home Assistant test environment
+        run: pip install -r requirements-card-ha.txt
+      - name: Verify real HTTP and Lovelace lifecycle
+        run: pytest tests_ha/ -v
